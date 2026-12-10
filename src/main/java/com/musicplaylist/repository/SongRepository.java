@@ -2,6 +2,7 @@ package com.musicplaylist.repository;
 
 import com.musicplaylist.domain.Genre;
 import com.musicplaylist.domain.Song;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,16 +21,41 @@ public interface SongRepository extends JpaRepository<Song, Long> {
     Page<Song> findByGenreAndArtistKey(Genre genre, String artistKey, Pageable pageable);
 
     /**
-     * Songs that can be recommended for a playlist: not already in it, and either of a compatible genre
-     * or by an artist it already contains. The filtering is done by the database, so the catalog is never
-     * loaded in memory as a whole.
+     * The first songs of a genre, by id, leaving out {@code excludedIds}.
      */
     @Query("""
             select s from Song s
-            where s.id not in :excludedIds
-              and (s.genre in :genres or s.artistKey in :artistKeys)
+            where s.genre = :genre and s.id not in :excludedIds
+            order by s.id
             """)
-    List<Song> findRecommendationCandidates(@Param("excludedIds") Collection<Long> excludedIds,
-                                            @Param("genres") Collection<Genre> genres,
-                                            @Param("artistKeys") Collection<String> artistKeys);
+    List<Song> findFirstOfGenre(@Param("genre") Genre genre,
+                                @Param("excludedIds") Collection<Long> excludedIds,
+                                Limit limit);
+
+    /**
+     * The first songs of a genre by one of the given artists, by id, leaving out {@code excludedIds}.
+     */
+    @Query("""
+            select s from Song s
+            where s.genre = :genre and s.artistKey in :artistKeys and s.id not in :excludedIds
+            order by s.id
+            """)
+    List<Song> findFirstOfGenreByArtists(@Param("genre") Genre genre,
+                                         @Param("artistKeys") Collection<String> artistKeys,
+                                         @Param("excludedIds") Collection<Long> excludedIds,
+                                         Limit limit);
+
+    /**
+     * The first songs by one of the given artists whose genre is not one of {@code genres}, by id, leaving
+     * out {@code excludedIds}.
+     */
+    @Query("""
+            select s from Song s
+            where s.genre not in :genres and s.artistKey in :artistKeys and s.id not in :excludedIds
+            order by s.id
+            """)
+    List<Song> findFirstByArtistsOutsideGenres(@Param("artistKeys") Collection<String> artistKeys,
+                                               @Param("genres") Collection<Genre> genres,
+                                               @Param("excludedIds") Collection<Long> excludedIds,
+                                               Limit limit);
 }

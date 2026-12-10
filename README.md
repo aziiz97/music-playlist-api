@@ -103,17 +103,30 @@ The random generator is injected, so tests use a seeded one and are reproducible
 
 ### Recommendations
 
-The catalog is never loaded as a whole. A single query fetches the candidates: songs that are not in the
-playlist and that either have a genre compatible with one of the playlist's genres or are by one of its
-artists. Every other song would score 0 anyway, so the database discards them. Each `SongScorer` then
-gives the candidates a score between 0 and 1, and the final score is their weighted average:
+Recommendations are computed in two steps, retrieval then ranking.
+
+**Retrieval** (database). The catalog is never loaded as a whole: a few small queries fetch candidates
+that are sure to include the best songs (songs already in the playlist are left out):
+
+- for each genre compatible with the playlist, its first `limit` songs and its first `limit` songs by the
+  playlist's artists;
+- the first `limit` songs by the playlist's artists in the other genres.
+
+Why this is enough: with the scorers below, a song's score only depends on its genre and on whether its
+artist is in the playlist, and ties are broken by id. At most `(2 × compatible genres + 1) × limit` rows
+are read, through indexes, whatever the size of the catalog, and the result is exactly the one scoring
+the whole catalog would give (`RecommendationServiceTest` checks it).
+
+**Ranking** (Java). Each `SongScorer` gives the candidates a score between 0 and 1, and the final score is
+their weighted average:
 
 - `GenreCompatibilityScorer` (weight 0.75): compatibility of the candidate's genre with each genre of the
   playlist (1 for the same genre, 0.5 for related genres such as rock/metal or jazz/blues), weighted by
   that genre's share of the playlist.
 - `ArtistAffinityScorer` (weight 0.25): 1 if the playlist already contains the artist.
 
-A new criterion (popularity, release year...) is a new `SongScorer` bean.
+A new criterion (popularity, release year...) is a new `SongScorer` bean, with a retrieval query for the
+songs it favours (e.g. the most popular songs of each compatible genre).
 
 ### Export and analysis
 
