@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasKey;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -128,6 +129,29 @@ class PlaylistApiTest {
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Song 1 is already in playlist %d".formatted(id)));
+    }
+
+    @Test
+    void shufflesPlaylistWithChosenStrategy() throws Exception {
+        long id = createPlaylist("""
+                {"name": "Shuffle me", "songIds": [1, 2, 3, 15, 16, 24]}
+                """);
+
+        mockMvc.perform(post("/api/playlists/{id}/shuffle", id).param("strategy", "smart"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.songs[*].id", containsInAnyOrder(1, 2, 3, 15, 16, 24)));
+    }
+
+    @Test
+    void rejectsUnknownShuffleStrategy() throws Exception {
+        long id = createPlaylist("""
+                {"name": "Shuffle me", "songIds": [1, 2]}
+                """);
+
+        mockMvc.perform(post("/api/playlists/{id}/shuffle", id).param("strategy", "loud"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(
+                        "Invalid value 'loud' for 'strategy'. Allowed values: [RANDOM, SMART, GENRE_BALANCED]"));
     }
 
     @Test

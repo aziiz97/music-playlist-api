@@ -2,6 +2,7 @@ package com.musicplaylist.web;
 
 import com.musicplaylist.domain.Playlist;
 import com.musicplaylist.service.PlaylistService;
+import com.musicplaylist.shuffle.ShuffleMode;
 import com.musicplaylist.web.dto.AddSongRequest;
 import com.musicplaylist.web.dto.MoveSongRequest;
 import com.musicplaylist.web.dto.PlaylistCreateRequest;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -94,5 +96,12 @@ public class PlaylistController {
     @Operation(summary = "Move a song from one position to another")
     public PlaylistResponse moveSong(@PathVariable Long id, @Valid @RequestBody MoveSongRequest request) {
         return PlaylistResponse.from(playlistService.moveSong(id, request.from(), request.to()));
+    }
+
+    @PostMapping("/{id}/shuffle")
+    @Operation(summary = "Shuffle a playlist with the chosen strategy and save the new order")
+    public PlaylistResponse shuffle(@PathVariable Long id,
+                                    @RequestParam(defaultValue = "RANDOM") ShuffleMode strategy) {
+        return PlaylistResponse.from(playlistService.shuffle(id, strategy));
     }
 }

@@ -1,8 +1,11 @@
 package com.musicplaylist.service;
 
 import com.musicplaylist.domain.Playlist;
+import com.musicplaylist.domain.Song;
 import com.musicplaylist.exception.ResourceNotFoundException;
 import com.musicplaylist.repository.PlaylistRepository;
+import com.musicplaylist.shuffle.ShuffleMode;
+import com.musicplaylist.shuffle.ShuffleStrategyRegistry;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,13 +18,16 @@ public class PlaylistService {
 
     private final PlaylistRepository playlistRepository;
     private final SongService songService;
+    private final ShuffleStrategyRegistry shuffleStrategies;
     private final ApplicationEventPublisher events;
 
     public PlaylistService(PlaylistRepository playlistRepository,
                            SongService songService,
+                           ShuffleStrategyRegistry shuffleStrategies,
                            ApplicationEventPublisher events) {
         this.playlistRepository = playlistRepository;
         this.songService = songService;
+        this.shuffleStrategies = shuffleStrategies;
         this.events = events;
     }
 
@@ -85,6 +91,16 @@ public class PlaylistService {
     public Playlist replaceSongs(Long playlistId, List<Long> songIds) {
         Playlist playlist = get(playlistId);
         playlist.replaceSongs(songService.getAllInOrder(songIds));
+        return playlist;
+    }
+
+    /**
+     * Reorders the playlist with the given strategy and saves the new order.
+     */
+    public Playlist shuffle(Long playlistId, ShuffleMode mode) {
+        Playlist playlist = get(playlistId);
+        List<Song> shuffled = shuffleStrategies.get(mode).shuffle(playlist.getSongs());
+        playlist.replaceSongs(shuffled);
         return playlist;
     }
 }
