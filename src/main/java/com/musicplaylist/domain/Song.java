@@ -7,12 +7,15 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 import java.util.Locale;
 
 @Entity
-@Table(name = "songs")
+@Table(name = "songs", indexes = {
+        @Index(name = "idx_songs_genre", columnList = "genre, id"),
+        @Index(name = "idx_songs_artist_key", columnList = "artist_key")})
 public class Song {
 
     @Id
@@ -24,6 +27,13 @@ public class Song {
 
     @Column(nullable = false)
     private String artist;
+
+    /**
+     * The artist name normalized by {@link #normalizeArtist(String)}. It is stored so that searching by
+     * artist regardless of case can use an index, which a {@code lower(artist)} condition could not.
+     */
+    @Column(name = "artist_key", nullable = false)
+    private String artistKey;
 
     private String album;
 
@@ -40,6 +50,7 @@ public class Song {
     public Song(String title, String artist, String album, Genre genre, int durationSeconds) {
         this.title = title;
         this.artist = artist;
+        this.artistKey = normalizeArtist(artist);
         this.album = album;
         this.genre = genre;
         this.durationSeconds = durationSeconds;
@@ -73,6 +84,10 @@ public class Song {
      * Normalized artist name, used to compare artists regardless of case or surrounding spaces.
      */
     public String artistKey() {
+        return artistKey;
+    }
+
+    public static String normalizeArtist(String artist) {
         return artist.trim().toLowerCase(Locale.ROOT);
     }
 

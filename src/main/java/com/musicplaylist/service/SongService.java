@@ -25,15 +25,15 @@ public class SongService {
     }
 
     public Page<Song> search(Genre genre, String artist, Pageable pageable) {
-        boolean hasArtist = artist != null && !artist.isBlank();
-        if (genre != null && hasArtist) {
-            return songRepository.findByGenreAndArtistIgnoreCase(genre, artist.trim(), pageable);
+        String artistKey = artist == null || artist.isBlank() ? null : Song.normalizeArtist(artist);
+        if (genre != null && artistKey != null) {
+            return songRepository.findByGenreAndArtistKey(genre, artistKey, pageable);
         }
         if (genre != null) {
             return songRepository.findByGenre(genre, pageable);
         }
-        if (hasArtist) {
-            return songRepository.findByArtistIgnoreCase(artist.trim(), pageable);
+        if (artistKey != null) {
+            return songRepository.findByArtistKey(artistKey, pageable);
         }
         return songRepository.findAll(pageable);
     }

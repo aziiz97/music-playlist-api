@@ -244,6 +244,13 @@ class PlaylistApiTest {
     }
 
     @Test
+    void filtersSongsByArtistIgnoringCaseAndSurroundingSpaces() throws Exception {
+        mockMvc.perform(get("/api/songs").param("artist", "  DAFT punk "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].title", contains("One More Time", "Around the World", "Get Lucky")));
+    }
+
+    @Test
     void addsSongToCatalog() throws Exception {
         mockMvc.perform(post("/api/songs")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -124,6 +124,9 @@ diversity). The analysis endpoint runs every analyzer and returns each result un
 ### Data access
 
 - No endpoint loads a whole table: lists are paginated and filtering happens in SQL.
+- Indexes on `songs(genre, id)` and `songs(artist_key)`. `artist_key` is the artist name trimmed and in
+  lower case, stored when the song is created: a `lower(artist) = ?` condition could not use an index and
+  would scan the whole table.
 - The playlist list is a projection: the song count and total duration are computed by the database
   (`count` / `sum` with `group by`), so no song entity is loaded. Fetching the songs with a join and
   paginating at the same time would make Hibernate paginate in memory.

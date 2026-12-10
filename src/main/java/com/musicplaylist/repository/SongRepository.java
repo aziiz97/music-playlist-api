@@ -15,9 +15,9 @@ public interface SongRepository extends JpaRepository<Song, Long> {
 
     Page<Song> findByGenre(Genre genre, Pageable pageable);
 
-    Page<Song> findByArtistIgnoreCase(String artist, Pageable pageable);
+    Page<Song> findByArtistKey(String artistKey, Pageable pageable);
 
-    Page<Song> findByGenreAndArtistIgnoreCase(Genre genre, String artist, Pageable pageable);
+    Page<Song> findByGenreAndArtistKey(Genre genre, String artistKey, Pageable pageable);
 
     /**
      * Songs that can be recommended for a playlist: not already in it, and either of a compatible genre
@@ -27,7 +27,7 @@ public interface SongRepository extends JpaRepository<Song, Long> {
     @Query("""
             select s from Song s
             where s.id not in :excludedIds
-              and (s.genre in :genres or lower(trim(s.artist)) in :artistKeys)
+              and (s.genre in :genres or s.artistKey in :artistKeys)
             """)
     List<Song> findRecommendationCandidates(@Param("excludedIds") Collection<Long> excludedIds,
                                             @Param("genres") Collection<Genre> genres,
