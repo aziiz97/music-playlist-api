@@ -4,6 +4,7 @@ import com.musicplaylist.exception.ConflictException;
 import com.musicplaylist.exception.InvalidRequestException;
 import com.musicplaylist.exception.ResourceNotFoundException;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidRequestException.class)
     public ProblemDetail handleInvalidRequest(InvalidRequestException ex) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid request", ex.getMessage());
+    }
+
+    /**
+     * Two requests modified the same playlist at the same time and this one committed last: it is rejected
+     * rather than overwriting the other one's changes. The client can reload the playlist and try again.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail handleConcurrentModification(OptimisticLockingFailureException ex) {
+        return problem(HttpStatus.CONFLICT, "Concurrent modification",
+                "The resource was modified by another request at the same time. Reload it and try again.");
     }
 
     /**

@@ -46,7 +46,8 @@ Sorting on an unknown property is rejected with a `400`.
 
 Errors are returned as RFC 9457 problem details (`application/problem+json`):
 `400` invalid input, `404` unknown playlist or song, `409` request conflicting with the current state
-(song already in the playlist, pausing a stopped player...).
+(song already in the playlist, pausing a stopped player, playlist modified by another request at the same
+time...).
 
 ### Example
 
@@ -128,6 +129,9 @@ diversity). The analysis endpoint runs every analyzer and returns each result un
   paginating at the same time would make Hibernate paginate in memory.
 - A single playlist is loaded together with its songs through an `@EntityGraph` (one query, no N+1).
   `open-in-view` is disabled, so lazy loading cannot happen silently from the web layer.
+- Concurrent edits: `Playlist` has a `@Version` column (optimistic locking). When two requests modify the
+  same playlist at the same time, the one that commits last gets a `409` and can retry, instead of
+  overwriting the other one's changes or both writing a song at the same position.
 
 ### Global music player
 

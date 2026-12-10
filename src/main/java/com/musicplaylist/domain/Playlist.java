@@ -14,6 +14,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -42,6 +43,13 @@ public class Playlist {
 
     @Column(nullable = false)
     private Instant updatedAt;
+
+    /**
+     * Optimistic locking: incremented on every change. When two transactions modify the same playlist at
+     * the same time, the one that commits last fails instead of overwriting the other one's changes.
+     */
+    @Version
+    private Long version;
 
     @ManyToMany
     @JoinTable(
