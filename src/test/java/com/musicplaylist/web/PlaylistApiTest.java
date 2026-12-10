@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.hasKey;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -48,14 +50,51 @@ class PlaylistApiTest {
     }
 
     @Test
-    void listsPlaylists() throws Exception {
+    void listsPlaylistSummariesPageByPage() throws Exception {
         long id = createPlaylist("""
-                {"name": "Listed"}
+                {"name": "Listed", "songIds": [1, 2]}
+                """);
+        createPlaylist("""
+                {"name": "Empty one"}
                 """);
 
-        mockMvc.perform(get("/api/playlists"))
+        mockMvc.perform(get("/api/playlists").param("size", "50"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == %d)].name".formatted(id)).value("Listed"));
+                .andExpect(jsonPath("$.content[?(@.id == %d)].name".formatted(id)).value("Listed"))
+                .andExpect(jsonPath("$.content[?(@.id == %d)].songCount".formatted(id)).value(2))
+                .andExpect(jsonPath("$.content[?(@.id == %d)].totalDurationSeconds".formatted(id)).value(354 + 209))
+                .andExpect(jsonPath("$.content[?(@.name == 'Empty one')].songCount").value(0));
+
+        mockMvc.perform(get("/api/playlists").param("size", "1").param("sort", "name,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.page.size").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(greaterThanOrEqualTo(2)));
+    }
+
+    @Test
+    void rejectsSortOnUnknownPlaylistProperty() throws Exception {
+        mockMvc.perform(get("/api/playlists").param("sort", "songCount"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail")
+                        .value("Cannot sort playlists by 'songCount'. Allowed: [id, name, createdAt, updatedAt]"));
+    }
+
+    @Test
+    void paginatesTheCatalog() throws Exception {
+        mockMvc.perform(get("/api/songs").param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", contains(6, 7, 8, 9, 10)))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(33))
+                .andExpect(jsonPath("$.page.totalPages").value(7));
+    }
+
+    @Test
+    void rejectsSortOnUnknownSongProperty() throws Exception {
+        mockMvc.perform(get("/api/songs").param("sort", "loudness"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown property 'loudness'"));
     }
 
     @Test
@@ -201,7 +240,7 @@ class PlaylistApiTest {
     void filtersSongsByGenreAndArtist() throws Exception {
         mockMvc.perform(get("/api/songs").param("genre", "JAZZ").param("artist", "miles davis"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].title", contains("So What", "Blue in Green")));
+                .andExpect(jsonPath("$.content[*].title", contains("So What", "Blue in Green")));
     }
 
     @Test

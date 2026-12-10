@@ -2,11 +2,16 @@ package com.musicplaylist.service;
 
 import com.musicplaylist.domain.Playlist;
 import com.musicplaylist.domain.Song;
+import com.musicplaylist.exception.InvalidRequestException;
 import com.musicplaylist.exception.ResourceNotFoundException;
 import com.musicplaylist.repository.PlaylistRepository;
+import com.musicplaylist.repository.PlaylistSummary;
 import com.musicplaylist.shuffle.ShuffleMode;
 import com.musicplaylist.shuffle.ShuffleStrategyRegistry;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +20,8 @@ import java.util.List;
 @Service
 @Transactional
 public class PlaylistService {
+
+    private static final List<String> SORTABLE_PROPERTIES = List.of("id", "name", "createdAt", "updatedAt");
 
     private final PlaylistRepository playlistRepository;
     private final SongService songService;
@@ -39,9 +46,19 @@ public class PlaylistService {
         return playlistRepository.save(playlist);
     }
 
+    /**
+     * One page of playlists with their song count and total duration, computed by the database
+     * without loading the songs.
+     */
     @Transactional(readOnly = true)
-    public List<Playlist> findAll() {
-        return playlistRepository.findAllByOrderByIdAsc();
+    public Page<PlaylistSummary> findSummaries(Pageable pageable) {
+        for (Sort.Order order : pageable.getSort()) {
+            if (!SORTABLE_PROPERTIES.contains(order.getProperty())) {
+                throw new InvalidRequestException("Cannot sort playlists by '%s'. Allowed: %s"
+                        .formatted(order.getProperty(), SORTABLE_PROPERTIES));
+            }
+        }
+        return playlistRepository.findSummaries(pageable);
     }
 
     @Transactional(readOnly = true)

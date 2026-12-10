@@ -1,5 +1,6 @@
 package com.musicplaylist.recommendation;
 
+import com.musicplaylist.domain.Genre;
 import com.musicplaylist.domain.Song;
 import com.musicplaylist.repository.SongRepository;
 import com.musicplaylist.service.PlaylistService;
@@ -7,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -39,6 +41,9 @@ public class RecommendationService {
     /**
      * Ranks the catalog songs that are not in {@code seed} by how well they fit it.
      * Returns an empty list when there is nothing to base the recommendations on.
+     * <p>
+     * Only the songs that can get a positive score (compatible genre or known artist) are fetched from the
+     * database; they are then scored and ranked in memory.
      */
     public List<Recommendation> recommend(List<Song> seed, int limit) {
         PlaylistProfile profile = PlaylistProfile.of(seed);
@@ -46,8 +51,13 @@ public class RecommendationService {
             return List.of();
         }
         Set<Long> alreadyIn = seed.stream().map(Song::getId).collect(Collectors.toSet());
-        return songRepository.findAll().stream()
-                .filter(song -> !alreadyIn.contains(song.getId()))
+        Set<Genre> compatibleGenres = profile.genreShares().keySet().stream()
+                .flatMap(genre -> genre.compatibleGenres().stream())
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Genre.class)));
+
+        return songRepository
+                .findRecommendationCandidates(alreadyIn, compatibleGenres, profile.artistCounts().keySet())
+                .stream()
                 .map(song -> new Recommendation(song, score(profile, song)))
                 .filter(recommendation -> recommendation.score() > 0)
                 .sorted(Comparator.comparingDouble(Recommendation::score).reversed()

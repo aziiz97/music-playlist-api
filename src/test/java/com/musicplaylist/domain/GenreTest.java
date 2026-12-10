@@ -22,6 +22,16 @@ class GenreTest {
     }
 
     @Test
+    void compatibleGenresAreTheGenresWithAPositiveCompatibility() {
+        for (Genre genre : Genre.values()) {
+            for (Genre other : Genre.values()) {
+                assertThat(genre.compatibleGenres().contains(other))
+                        .isEqualTo(genre.compatibilityWith(other) > 0);
+            }
+        }
+    }
+
+    @Test
     void compatibilityIsSymmetric() {
         for (Genre a : Genre.values()) {
             for (Genre b : Genre.values()) {

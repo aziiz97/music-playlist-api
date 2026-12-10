@@ -13,6 +13,10 @@ import com.musicplaylist.web.dto.ReplaceSongsRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,7 +32,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/playlists")
@@ -50,9 +53,10 @@ public class PlaylistController {
     }
 
     @GetMapping
-    @Operation(summary = "List playlists")
-    public List<PlaylistSummaryResponse> findAll() {
-        return playlistService.findAll().stream().map(PlaylistSummaryResponse::from).toList();
+    @Operation(summary = "List playlists, one page at a time (sortable by id, name, createdAt, updatedAt)")
+    public Page<PlaylistSummaryResponse> findAll(
+            @ParameterObject @PageableDefault(size = 20, sort = "id") Pageable pageable) {
+        return playlistService.findSummaries(pageable).map(PlaylistSummaryResponse::from);
     }
 
     @GetMapping("/{id}")

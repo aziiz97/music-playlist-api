@@ -50,4 +50,13 @@ public enum Genre {
         }
         return RELATED.getOrDefault(this, Set.of()).contains(other) ? RELATED_GENRE : 0.0;
     }
+
+    /**
+     * This genre and every genre related to it, i.e. all genres with a compatibility above 0.
+     */
+    public Set<Genre> compatibleGenres() {
+        Set<Genre> genres = EnumSet.of(this);
+        genres.addAll(RELATED.getOrDefault(this, Set.of()));
+        return genres;
+    }
 }

@@ -4,6 +4,7 @@ import com.musicplaylist.exception.ConflictException;
 import com.musicplaylist.exception.InvalidRequestException;
 import com.musicplaylist.exception.ResourceNotFoundException;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -36,6 +37,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidRequestException.class)
     public ProblemDetail handleInvalidRequest(InvalidRequestException ex) {
         return problem(HttpStatus.BAD_REQUEST, "Invalid request", ex.getMessage());
+    }
+
+    /**
+     * Raised by Spring Data when a client asks to sort on a property that does not exist.
+     */
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail handleUnknownProperty(PropertyReferenceException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "Invalid request", "Unknown property '%s'".formatted(ex.getPropertyName()));
     }
 
     @Override

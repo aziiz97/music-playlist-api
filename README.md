@@ -29,8 +29,8 @@ mvn test
 
 | Feature | Endpoint |
 |---|---|
-| Song catalog | `GET /api/songs?genre=&artist=`, `GET /api/songs/{id}`, `POST /api/songs` |
-| Playlists | `POST /api/playlists`, `GET /api/playlists`, `GET /api/playlists/{id}`, `PUT /api/playlists/{id}`, `DELETE /api/playlists/{id}` |
+| Song catalog | `GET /api/songs?genre=&artist=&page=&size=&sort=`, `GET /api/songs/{id}`, `POST /api/songs` |
+| Playlists | `POST /api/playlists`, `GET /api/playlists?page=&size=&sort=`, `GET /api/playlists/{id}`, `PUT /api/playlists/{id}`, `DELETE /api/playlists/{id}` |
 | Playlist content | `POST /api/playlists/{id}/songs`, `PUT /api/playlists/{id}/songs`, `DELETE /api/playlists/{id}/songs/{songId}` |
 | Ordering | `PATCH /api/playlists/{id}/songs/move` |
 | Shuffling | `POST /api/playlists/{id}/shuffle?strategy=RANDOM\|SMART\|GENRE_BALANCED` |
@@ -39,6 +39,10 @@ mvn test
 | Analysis | `GET /api/playlists/{id}/analysis` |
 | Player | `GET /api/player`, `POST /api/player/play\|pause\|resume\|next\|previous\|stop` |
 | Create + recommend + play | `POST /api/playlists/quick-play` |
+
+The two list endpoints are paginated (`page` starts at 0, `size` defaults to 20 and is capped at 100,
+`sort=name,desc`) and return `{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`.
+Sorting on an unknown property is rejected with a `400`.
 
 Errors are returned as RFC 9457 problem details (`application/problem+json`):
 `400` invalid input, `404` unknown playlist or song, `409` request conflicting with the current state
@@ -98,8 +102,10 @@ The random generator is injected, so tests use a seeded one and are reproducible
 
 ### Recommendations
 
-Candidates are catalog songs that are not in the playlist. Each `SongScorer` gives a score between 0 and 1
-and the final score is their weighted average:
+The catalog is never loaded as a whole. A single query fetches the candidates: songs that are not in the
+playlist and that either have a genre compatible with one of the playlist's genres or are by one of its
+artists. Every other song would score 0 anyway, so the database discards them. Each `SongScorer` then
+gives the candidates a score between 0 and 1, and the final score is their weighted average:
 
 - `GenreCompatibilityScorer` (weight 0.75): compatibility of the candidate's genre with each genre of the
   playlist (1 for the same genre, 0.5 for related genres such as rock/metal or jazz/blues), weighted by
@@ -113,6 +119,15 @@ A new criterion (popularity, release year...) is a new `SongScorer` bean.
 Same idea: one `PlaylistExporter` per format (JSON, M3U, CSV, XSPF) found by name through
 `PlaylistExporterRegistry`, and one `PlaylistAnalyzer` per metric (duration, genre distribution, artist
 diversity). The analysis endpoint runs every analyzer and returns each result under the analyzer's name.
+
+### Data access
+
+- No endpoint loads a whole table: lists are paginated and filtering happens in SQL.
+- The playlist list is a projection: the song count and total duration are computed by the database
+  (`count` / `sum` with `group by`), so no song entity is loaded. Fetching the songs with a join and
+  paginating at the same time would make Hibernate paginate in memory.
+- A single playlist is loaded together with its songs through an `@EntityGraph` (one query, no N+1).
+  `open-in-view` is disabled, so lazy loading cannot happen silently from the web layer.
 
 ### Global music player
 
@@ -141,6 +156,6 @@ that does not exist.
 ## Possible improvements
 
 - Persist the player state and support one player per user once authentication exists
-- Pagination on the catalog and playlist list
+- Precompute song similarities (or use a search engine) if the catalog grows to millions of songs
 - Real audio locations in the catalog instead of generated paths in M3U exports
 - PostgreSQL with Flyway migrations, and Testcontainers for the integration tests

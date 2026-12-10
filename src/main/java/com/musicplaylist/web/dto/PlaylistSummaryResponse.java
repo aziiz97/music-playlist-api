@@ -1,6 +1,6 @@
 package com.musicplaylist.web.dto;
 
-import com.musicplaylist.domain.Playlist;
+import com.musicplaylist.repository.PlaylistSummary;
 
 import java.time.Instant;
 
@@ -8,19 +8,19 @@ public record PlaylistSummaryResponse(
         Long id,
         String name,
         String description,
-        int songCount,
-        int totalDurationSeconds,
+        long songCount,
+        long totalDurationSeconds,
         Instant createdAt,
         Instant updatedAt) {
 
-    public static PlaylistSummaryResponse from(Playlist playlist) {
+    public static PlaylistSummaryResponse from(PlaylistSummary summary) {
         return new PlaylistSummaryResponse(
-                playlist.getId(),
-                playlist.getName(),
-                playlist.getDescription(),
-                playlist.getSongs().size(),
-                playlist.getTotalDurationSeconds(),
-                playlist.getCreatedAt(),
-                playlist.getUpdatedAt());
+                summary.id(),
+                summary.name(),
+                summary.description(),
+                summary.songCount(),
+                summary.totalDurationSeconds(),
+                summary.createdAt(),
+                summary.updatedAt());
     }
 }
